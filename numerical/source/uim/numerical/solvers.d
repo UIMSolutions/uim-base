@@ -8,7 +8,7 @@ module uim.numerical.solvers;
 import std.math;
 import std.algorithm;
 import uim.foundation.numerics.optimization : tryGoldenSectionMinimum;
-import uim.foundation.numerics.roots : tryBisection;
+import uim.foundation.numerics.roots : tryBisection, tryNewton, trySecant;
 import uim.foundation.numerics.matrices : trySolveLinearSystem;
 import uim.numerical.vector;
 import uim.numerical.matrix;
@@ -38,57 +38,21 @@ double bisection(scope double delegate(double) @safe pure f, double a, double b,
 }
 
 /**
- * Finds a root of f using Newton's method
+ * Checked Newton facade; the legacy positive tol is both residual and step tolerance.
  */
 double newton(scope double delegate(double) @safe pure f, 
               scope double delegate(double) @safe pure df, 
               double x0, double tol = 1e-10, size_t maxIter = 100) pure {
-    double x = x0;
-    
-    foreach (iter; 0 .. maxIter) {
-        double fx = f(x);
-        double dfx = df(x);
-        
-        if (abs(fx) < tol) {
-            return x;
-        }
-        
-        double dx = fx / dfx;
-        x -= dx;
-        
-        if (abs(dx) < tol) {
-            return x;
-        }
-    }
-    
-    return x;
+    double result;
+    return tol > 0 && tryNewton(f, df, x0, tol, tol, maxIter, result) ? result : double.nan;
 }
 
 /**
- * Finds a root of f using the secant method
+ * Checked secant facade; invalid arguments and exhausted iterations return NaN.
  */
 double secant(scope double delegate(double) @safe pure f, double x0, double x1, double tol = 1e-10, size_t maxIter = 100) pure {
-    double fx0 = f(x0);
-    double fx1 = f(x1);
-    
-    foreach (iter; 0 .. maxIter) {
-        if (abs(fx1) < tol) {
-            return x1;
-        }
-        
-        double x2 = x1 - fx1 * (x1 - x0) / (fx1 - fx0);
-        
-        if (abs(x2 - x1) < tol) {
-            return x2;
-        }
-        
-        x0 = x1;
-        fx0 = fx1;
-        x1 = x2;
-        fx1 = f(x1);
-    }
-    
-    return x1;
+    double result;
+    return tol > 0 && trySecant(f, x0, x1, tol, tol, maxIter, result) ? result : double.nan;
 }
 
 /**
@@ -144,4 +108,18 @@ Vector gradientDescent(scope Vector delegate(Vector) @safe pure grad,
     assert(abs(goldenSectionSearch(f, 0, 4) - 2) < 1e-8);
     assert(isNaN(goldenSectionSearch(f, 4, 0)));
     assert(isNaN(goldenSectionSearch(f, 0, 4, 0)));
+}
+
+@safe unittest {
+    import std.math : isNaN, abs;
+    double delegate(double) @safe pure f = (double x) => x*x - 2;
+    double delegate(double) @safe pure df = (double x) => 2*x;
+    double delegate(double) @safe pure flat = (double x) => 0.0;
+    assert(abs(newton(f, df, 1) - 1.414213562373095) < 1e-10);
+    assert(abs(secant(f, 1, 2) - 1.414213562373095) < 1e-10);
+    assert(isNaN(newton(f, flat, 1)));
+    assert(isNaN(newton(f, df, 1, 1e-10, 1)));
+    assert(isNaN(secant(f, 1, 1)));
+    assert(isNaN(secant(f, 1, 2, 0)));
+    assert(isNaN(secant(f, 1, 2, 1e-10, 1)));
 }
