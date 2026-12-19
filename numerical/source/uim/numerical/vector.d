@@ -9,6 +9,7 @@ import std.math;
 import std.algorithm;
 import std.range;
 import std.conv;
+import uim.foundation.numerics.statistics : tryMean;
 import uim.foundation.numerics.vectors : tryVectorDot, tryVectorNorm,
     tryNormalizeVector, tryCrossProduct;
 
@@ -162,7 +163,8 @@ struct Vector {
      * Mean of all elements
      */
     double mean() const pure nothrow {
-        return sum() / length;
+        double result;
+        return tryMean(data, result) ? result : double.nan;
     }
     
     /**

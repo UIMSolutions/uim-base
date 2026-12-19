@@ -105,7 +105,7 @@ class PropertyList {
         if (key !in _data) {
             throw new PlistKeyException(key);
         }
-        return _data[key];
+        return _data[key].copy();
     }
 
     /**
@@ -113,7 +113,7 @@ class PropertyList {
      */
     PlistValue get(string key, PlistValue defaultValue) const {
         if (key in _data) {
-            return _data[key];
+            return _data[key].copy();
         }
         return defaultValue;
     }
@@ -232,7 +232,7 @@ class PropertyList {
      * Clears all data
      */
     void clear() {
-        _data.clear();
+        _data = null;
     }
 
     /**
@@ -248,18 +248,16 @@ class PropertyList {
      * Gets the underlying data
      */
     PlistValue[string] getData() const {
-        return _data.dup;
+        PlistValue[string] result;
+        foreach (key, item; _data) result[key] = item.copy();
+        return result;
     }
 
     /**
      * Converts to a simple string representation
      */
     override string toString() const {
-        auto result = appender!string();
-        result.put("PropertyList(");
-        result.put(_data.length.to!string);
-        result.put(" items)");
-        return result.data;
+        return "PropertyList(" ~ _data.length.to!string ~ " items)";
     }
 }
 

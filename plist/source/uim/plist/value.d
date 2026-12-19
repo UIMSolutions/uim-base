@@ -225,7 +225,9 @@ struct PlistValue {
      */
     PlistValue[] asArray() const {
         if (_type == PlistType.Array) {
-            return _arrayValue.dup;
+            PlistValue[] result;
+            foreach (item; _arrayValue) result ~= item.copy();
+            return result;
         }
         throw new PlistTypeException("Cannot convert " ~ _type.to!string ~ " to array");
     }
@@ -235,9 +237,25 @@ struct PlistValue {
      */
     PlistValue[string] asDict() const {
         if (_type == PlistType.Dict) {
-            return _dictValue.dup;
+            PlistValue[string] result;
+            foreach (key, item; _dictValue) result[key] = item.copy();
+            return result;
         }
         throw new PlistTypeException("Cannot convert " ~ _type.to!string ~ " to dictionary");
+    }
+
+    /// Copy the active payload without casting away const from nested data.
+    PlistValue copy() const {
+        final switch (_type) {
+            case PlistType.String: return PlistValue(_stringValue);
+            case PlistType.Integer: return PlistValue(_intValue);
+            case PlistType.Float: return PlistValue(_floatValue);
+            case PlistType.Boolean: return PlistValue(_boolValue);
+            case PlistType.Date: return PlistValue(asDate());
+            case PlistType.Data: return PlistValue(asData());
+            case PlistType.Array: return PlistValue(asArray());
+            case PlistType.Dict: return PlistValue(asDict());
+        }
     }
 
     /**

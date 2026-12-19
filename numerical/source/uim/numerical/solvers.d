@@ -7,6 +7,7 @@ module uim.numerical.solvers;
 
 import std.math;
 import std.algorithm;
+import uim.foundation.numerics.optimization : tryGoldenSectionMinimum;
 import uim.foundation.numerics.roots : tryBisection;
 import uim.foundation.numerics.matrices : trySolveLinearSystem;
 import uim.numerical.vector;
@@ -91,34 +92,12 @@ double secant(scope double delegate(double) @safe pure f, double x0, double x1, 
 }
 
 /**
- * Finds minimum of f using golden section search
+ * Checked golden-section facade with a fixed 1000-iteration budget.
+ * Numerical failure returns NaN.
  */
 double goldenSectionSearch(scope double delegate(double) @safe pure f, double a, double b, double tol = 1e-10) pure {
-    immutable double phi = (1.0 + sqrt(5.0)) / 2.0;
-    immutable double resphi = 2.0 - phi;
-    
-    double x1 = a + resphi * (b - a);
-    double x2 = b - resphi * (b - a);
-    double f1 = f(x1);
-    double f2 = f(x2);
-    
-    while (abs(b - a) > tol) {
-        if (f1 < f2) {
-            b = x2;
-            x2 = x1;
-            f2 = f1;
-            x1 = a + resphi * (b - a);
-            f1 = f(x1);
-        } else {
-            a = x1;
-            x1 = x2;
-            f1 = f2;
-            x2 = b - resphi * (b - a);
-            f2 = f(x2);
-        }
-    }
-    
-    return (a + b) / 2.0;
+    double result;
+    return tryGoldenSectionMinimum(f, a, b, tol, 1000, result) ? result : double.nan;
 }
 
 /**
@@ -157,4 +136,12 @@ Vector gradientDescent(scope Vector delegate(Vector) @safe pure grad,
     auto result = solveLinearSystem(a, Vector([4.0, 5.0]));
     assert(abs(result.data[0] + 1) < 1e-12 && abs(result.data[1] - 2) < 1e-12);
     assertThrown(solveLinearSystem(Matrix([[1.0, 2.0], [2.0, 4.0]]), Vector([3.0, 6.0])));
+}
+
+@safe unittest {
+    import std.math : isNaN;
+    double delegate(double) @safe pure f = (double x) => (x-2)*(x-2);
+    assert(abs(goldenSectionSearch(f, 0, 4) - 2) < 1e-8);
+    assert(isNaN(goldenSectionSearch(f, 4, 0)));
+    assert(isNaN(goldenSectionSearch(f, 0, 4, 0)));
 }

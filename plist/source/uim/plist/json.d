@@ -11,6 +11,7 @@ import uim.plist.exceptions;
 import std.json;
 import std.conv;
 import std.datetime;
+import std.string : indexOf;
 
 @safe:
 
@@ -22,14 +23,14 @@ class JSONPlistConverter {
      * Converts a PropertyList to JSON format
      */
     string toJSON(const PropertyList plist) {
-        JSONValue root = JSONValue.emptyObject;
+        JSONValue[string] root;
         
         auto data = plist.getData();
         foreach (key, value; data) {
             root[key] = valueToJSON(value);
         }
         
-        return root.toPrettyString();
+        return JSONValue(root).toPrettyString();
     }
 
     /**
@@ -43,11 +44,20 @@ class JSONPlistConverter {
         }
         
         PlistValue[string] data;
-        foreach (key, value; json.object) {
+        foreach (key, value; objectMembers(json)) {
             data[key] = jsonToValue(value);
         }
         
         return new PropertyList(data);
+    }
+
+    // Return the payload by value, never a reference into a local JSONValue.
+    private static JSONValue[string] objectMembers(JSONValue json) @trusted {
+        return json.object;
+    }
+
+    private static JSONValue[] arrayItems(JSONValue json) @trusted {
+        return json.array;
     }
 
     private JSONValue valueToJSON(PlistValue value) const {
@@ -79,12 +89,12 @@ class JSONPlistConverter {
                 return JSONValue(arr);
                 
             case PlistType.Dict:
-                JSONValue dict = JSONValue.emptyObject;
+                JSONValue[string] dict;
                 auto dictData = value.asDict();
                 foreach (key, val; dictData) {
                     dict[key] = valueToJSON(val);
                 }
-                return dict;
+                return JSONValue(dict);
                 
             default:
                 throw new PlistFormatException("Unknown value type");
@@ -110,14 +120,14 @@ class JSONPlistConverter {
                 
             case JSONType.array:
                 PlistValue[] arr;
-                foreach (item; json.array) {
+                foreach (item; arrayItems(json)) {
                     arr ~= jsonToValue(item);
                 }
                 return PlistValue(arr);
                 
             case JSONType.object:
                 PlistValue[string] dict;
-                foreach (key, value; json.object) {
+                foreach (key, value; objectMembers(json)) {
                     dict[key] = jsonToValue(value);
                 }
                 return PlistValue(dict);
@@ -176,4 +186,15 @@ unittest {
     auto colors = loaded.getArray("colors");
     assert(colors.length == 3);
     assert(colors[0].asString() == "red");
+}
+
+@safe unittest {
+    auto converter = new JSONPlistConverter();
+    auto plist = new PropertyList();
+    assert(converter.fromJSON(converter.toJSON(plist)).length == 0);
+    PlistValue[string] nested;
+    nested["key"] = PlistValue([PlistValue(42)]);
+    plist.set("nested", nested);
+    auto loaded = converter.fromJSON(converter.toJSON(plist));
+    assert(loaded.getDict("nested")["key"].asArray()[0].asInt() == 42);
 }
