@@ -26,3 +26,23 @@ The Framework already forwards chunks, compact, without and selected
 duplicate/unique inputs. Its separate integration candidate must be reviewed
 before replacing the remaining implementations there; no concurrent modification
 of that PR. Other array/map functions need semantic comparison before forwarding.
+
+## Associative maps
+
+Existing Foundation maps implementations are sufficient, without a new pin.
+
+| Legacy module | Disposition |
+|---|---|
+| check | delegate all 4 active predicates |
+| every | delegate pair/key/live-value iteration; retain single-value snapshot via Phobos |
+| has | delegate the one active hasValue overload; fix comparison of tuples rather than values |
+| pairs | delegate all four functions; each result pair is a one-entry map, not a two-element array |
+| set | delegate setValue; shallow-copy semantics, original map unchanged |
+| filter, get, remove | remove inactive commented-out implementations only; point to canonical Foundation modules, no new public overloads |
+
+No callback order is guaranteed. Live iteration must not structurally mutate the input.
+Snapshot every(map, valueDelegate) preserves the prior copy-before-callback behavior.
+Missing keys and null values are distinct; new code should import the explicit
+Foundation maps.get API and pass a fallback, rather than revive the inactive
+JSON-specific or Null!V overload. Plain maps remain technology-independent.
+No code copied into Foundation; Base retains module paths and license headers.

@@ -36,3 +36,38 @@ public import uim.main;
     assert(exclusion.withoutMany(values, [1, 2]) == [3]);
     assert(values == [1, 2, 1, 3]);
 }
+
+// Exercise the map compatibility surface in the full-package CI.
+
+@safe unittest {
+    import checks = uim.core.containers.associative.maps.check;
+    import visits = uim.core.containers.associative.maps.every;
+    import membership = uim.core.containers.associative.maps.has;
+    import splitting = uim.core.containers.associative.maps.pairs;
+    import update = uim.core.containers.associative.maps.set;
+
+    int[string] empty;
+    assert(checks.isNull(empty) && checks.isEmpty(empty));
+    assert(!membership.hasValue(empty, 0));
+    auto map = ["a": 0, "b": 2];
+    assert(checks.isMulti(map) && !checks.isSingle(map));
+    assert(membership.hasValue(map, 0) && !membership.hasValue(map, 1));
+    int sum = 0, count = 0;
+    visits.every(map, (string key, int value) @safe { sum += value; ++count; });
+    assert(sum == 2 && count == 2);
+    visits.everyKey(map, (string key) @safe { ++count; });
+    assert(count == 4);
+    sum = 0;
+    visits.everyValue(map, (int value) @safe { sum += value; });
+    assert(sum == 2);
+    sum = 0;
+    visits.every(map, (int value) @safe { sum += value; map["a"] = 5; map["b"] = 5; });
+    assert(sum == 2);
+    auto pairs = splitting.pairs(map);
+    assert(pairs.length == 2 && splitting.pairKeys(pairs).length == 2);
+    assert(splitting.pairValues(pairs) == [5, 5]);
+    assert(splitting.pairsMany([map, map]).length == 4);
+    auto copy = update.setValue(map, "a", 9);
+    assert(map["a"] == 5 && copy["a"] == 9);
+    assert(update.setValue(empty, "a", 1) == ["a": 1] && empty is null);
+}
