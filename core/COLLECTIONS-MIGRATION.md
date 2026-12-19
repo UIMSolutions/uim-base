@@ -46,3 +46,19 @@ Missing keys and null values are distinct; new code should import the explicit
 Foundation maps.get API and pass a fallback, rather than revive the inactive
 JSON-specific or Null!V overload. Plain maps remain technology-independent.
 No code copied into Foundation; Base retains module paths and license headers.
+
+## Grouping and positions
+
+| Legacy function | Disposition |
+|---|---|
+| group.groupBy | Foundation groupCollect, preserving runtime delegates and input order per bucket |
+| positions.positions | Foundation indexPositions, preserving all observed keys and ascending index order |
+| array_.intersect | forward to the existing sibling intersect module; stable left-side order and duplicates |
+| array_.index / indexes | retain linear equality searches (selected-key overload includes absent requested keys; not equivalent to indexPositions) |
+| array_.castTo | fix the previously broken template; convert each element with Phobos std.conv.to |
+
+Framework main already forwards groupBy and positions to these same Foundation
+implementations. No new Foundation algorithm or dependency update is required.
+Keep the legacy signatures and copyright headers. Tests exercise captured
+runtime delegates, empty input, text and numeric keys, missing selected keys,
+intersection duplicates, and element conversions in the full-package CI.

@@ -71,3 +71,35 @@ public import uim.main;
     assert(map["a"] == 5 && copy["a"] == 9);
     assert(update.setValue(empty, "a", 1) == ["a": 1] && empty is null);
 }
+
+// Grouping and position collection use the same Foundation implementation as Framework.
+@safe unittest {
+    import grouping = uim.core.containers.sequential.arrays.group;
+    import locating = uim.core.containers.sequential.arrays.positions;
+    import arrays = uim.core.containers.sequential.arrays.array_;
+    import intersections = uim.core.containers.sequential.arrays.intersect;
+
+    int keyCalls, valueCalls, offset = 10;
+    auto groups = grouping.groupBy!(int, int, int)([1, 2, 3, 4],
+        (int item) @safe { ++keyCalls; return item % 2; },
+        (int item) @safe { ++valueCalls; return item + offset; });
+    assert(groups[1] == [11, 13] && groups[0] == [12, 14]);
+    assert(keyCalls == 4 && valueCalls == 4);
+    int[] empty;
+    assert(grouping.groupBy!(int, int, int)(empty,
+        (int item) @safe { ++keyCalls; return item; },
+        (int item) @safe { ++valueCalls; return item; }).length == 0);
+    assert(keyCalls == 4 && valueCalls == 4);
+    assert(locating.positions([3, 1, 3, 2])[3] == [size_t(0), size_t(2)]);
+    assert(locating.positions(["a", "b", "a"])["a"] == [size_t(0), size_t(2)]);
+    assert(locating.positions([1.5, 2.5, 1.5])[1.5] == [size_t(0), size_t(2)]);
+    assert(locating.positions(empty) is null);
+    auto selected = arrays.indexes([3, 1, 3, 2], [3, 9]);
+    assert(selected[3] == [size_t(0), size_t(2)]);
+    assert(9 in selected && selected[9] is null);
+    assert(arrays.intersect([3, 1, 3, 2], [3, 2]) == [3, 3, 2]);
+    assert(arrays.intersect([3, 1, 3, 2], [3, 2]) ==
+        intersections.intersect([3, 1, 3, 2], [3, 2]));
+    assert(arrays.castTo!int(["2", "4"]) == [2, 4]);
+    assert(arrays.castTo!string([1, 2]) == ["1", "2"]);
+}
