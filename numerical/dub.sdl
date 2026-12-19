@@ -11,6 +11,8 @@ targetType "library"
 
 // uim dependencies
 dependency "uim-base:core" path=".."
+// Verified Foundation main revision from PR #75; canonical numerical methods.
+dependency "uim-foundation" repository="git+https://github.com/UIMSolutions/uim-foundation.git" version="dd8d03c7fd212df025d493dfdf0d0dbf67ae5d28"
 
 configuration "default" {
 	targetType "library"

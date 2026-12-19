@@ -7,6 +7,7 @@ module uim.numerical.solvers;
 
 import std.math;
 import std.algorithm;
+import uim.foundation.numerics.roots : tryBisection;
 import uim.numerical.vector;
 import uim.numerical.matrix;
 
@@ -73,31 +74,12 @@ Vector solveLinearSystem(Matrix A, Vector b) pure {
 }
 
 /**
- * Finds a root of f using the bisection method
+ * Compatibility adapter to Foundation's checked bisection method.
+ * Invalid brackets or exhausted iterations return NaN rather than an unchecked estimate.
  */
 double bisection(scope double delegate(double) @safe pure f, double a, double b, double tol = 1e-10, size_t maxIter = 100) pure {
-    double fa = f(a);
-    double fb = f(b);
-    assert(fa * fb < 0, "Function must have opposite signs at endpoints");
-    
-    foreach (iter; 0 .. maxIter) {
-        double c = (a + b) / 2.0;
-        double fc = f(c);
-        
-        if (abs(fc) < tol || (b - a) / 2.0 < tol) {
-            return c;
-        }
-        
-        if (fa * fc < 0) {
-            b = c;
-            fb = fc;
-        } else {
-            a = c;
-            fa = fc;
-        }
-    }
-    
-    return (a + b) / 2.0;
+    double result;
+    return tryBisection(f, a, b, tol, maxIter, result) ? result : double.nan;
 }
 
 /**
@@ -201,4 +183,16 @@ Vector gradientDescent(scope Vector delegate(Vector) @safe pure grad,
     }
     
     return x;
+}
+
+@safe unittest {
+    import std.math : isNaN;
+    double delegate(double) @safe pure polynomial = (double x) => x * x - 2;
+    double delegate(double) @safe pure identity = (double x) => x;
+    double expected;
+    assert(tryBisection(polynomial, 0, 2, 1e-10, 100, expected));
+    assert(bisection(polynomial, 0, 2) == expected);
+    assert(bisection(identity, 0, 1) == 0);
+    assert(isNaN(bisection(polynomial, 2, 3)));
+    assert(isNaN(bisection(polynomial, 0, 2, 1e-12, 1)));
 }
