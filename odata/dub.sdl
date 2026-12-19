@@ -1,11 +1,11 @@
-name "uim-odata"
+name "odata"
 description "OData (Open Data Protocol) client and server library for UIM framework"
 authors "Ozan Nurettin Süel (aka UIManufaktur)"
 license "Apache-2.0"
 copyright "Copyright © 2018-2026, Ozan Nurettin Süel"
 
-dependency "uim-oop" path="../oop"
-dependency "uim-jsons" path="../jsons"
+dependency "uim-base:oop" path=".."
+dependency "uim-base:jsons" path=".."
 dependency "vibe-d:http" version="~>0.10.3"
 
 targetType "library"

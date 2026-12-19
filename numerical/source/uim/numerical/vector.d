@@ -9,6 +9,9 @@ import std.math;
 import std.algorithm;
 import std.range;
 import std.conv;
+import uim.foundation.numerics.statistics : tryMean;
+import uim.foundation.numerics.vectors : tryVectorDot, tryVectorNorm,
+    tryNormalizeVector, tryCrossProduct;
 
 @safe:
 
@@ -30,6 +33,7 @@ struct Vector {
      */
     this(size_t size) pure nothrow {
         data = new double[size];
+        data[] = 0.0;
     }
     
     /**
@@ -98,43 +102,43 @@ struct Vector {
     }
     
     /**
-     * Dot product
+     * Checked dot product; invalid operands return NaN.
      */
-    double dot(const Vector rhs) const pure nothrow {
-        assert(length == rhs.length, "Vector dimensions must match");
-        double result = 0;
-        foreach (i; 0 .. length) {
-            result += data[i] * rhs.data[i];
-        }
-        return result;
+    double dot(const Vector rhs) const pure {
+        double result;
+        return tryVectorDot(data, rhs.data, result) ? result : double.nan;
     }
     
     /**
      * Cross product (3D only)
      */
     Vector cross(const Vector rhs) const pure {
-        assert(length == 3 && rhs.length == 3, "Cross product only defined for 3D vectors");
-        return Vector([
-            data[1] * rhs.data[2] - data[2] * rhs.data[1],
-            data[2] * rhs.data[0] - data[0] * rhs.data[2],
-            data[0] * rhs.data[1] - data[1] * rhs.data[0]
-        ]);
+        double[] values;
+        if (!tryCrossProduct(data, rhs.data, values))
+            throw new Exception("Invalid vector cross product");
+        Vector result;
+        result.data = values;
+        return result;
     }
     
     /**
-     * Euclidean norm (magnitude)
+     * Checked Euclidean norm; invalid or unrepresentable result returns NaN.
      */
-    double norm() const pure nothrow {
-        return sqrt(dot(this));
+    double norm() const pure {
+        double result;
+        return tryVectorNorm(data, result) ? result : double.nan;
     }
     
     /**
      * Returns a normalized (unit) vector
      */
     Vector normalized() const pure {
-        double n = norm();
-        assert(n != 0, "Cannot normalize zero vector");
-        return this / n;
+        double[] values;
+        if (!tryNormalizeVector(data, values))
+            throw new Exception("Cannot normalize invalid or zero vector");
+        Vector result;
+        result.data = values;
+        return result;
     }
     
     /**
@@ -159,7 +163,8 @@ struct Vector {
      * Mean of all elements
      */
     double mean() const pure nothrow {
-        return sum() / length;
+        double result;
+        return tryMean(data, result) ? result : double.nan;
     }
     
     /**
@@ -236,4 +241,18 @@ Vector arange(double start, double stop, double step = 1.0) pure {
         result.data[i] = start + i * step;
     }
     return result;
+}
+
+@safe unittest {
+    import std.math : isNaN;
+    import std.exception : assertThrown;
+    auto a = Vector([3.0, 4.0]);
+    assert(a.norm() == 5);
+    assert(a.dot(Vector([2.0, 1.0])) == 10);
+    assert(isNaN(a.dot(Vector([1.0]))));
+    assert(zeros(3).data == [0.0, 0.0, 0.0]);
+    assert(abs(a.normalized().norm() - 1) < 1e-12);
+    assertThrown(zeros(2).normalized());
+    assert(Vector([1.0, 0.0, 0.0]).cross(Vector([0.0, 1.0, 0.0])).data
+           == [0.0, 0.0, 1.0]);
 }

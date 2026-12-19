@@ -209,9 +209,9 @@ class ODataFilter {
     /**
      * Any operator for collections
      */
-    ODataFilter any(string collection, string alias, string condition) {
+    ODataFilter any(string collection, string alias_, string condition) {
         addOperatorIfNeeded();
-        _parts ~= collection ~ "/any(" ~ alias ~ ": " ~ condition ~ ")";
+        _parts ~= collection ~ "/any(" ~ alias_ ~ ": " ~ condition ~ ")";
         _needsOperator = true;
         return this;
     }
@@ -219,9 +219,9 @@ class ODataFilter {
     /**
      * All operator for collections
      */
-    ODataFilter all(string collection, string alias, string condition) {
+    ODataFilter all(string collection, string alias_, string condition) {
         addOperatorIfNeeded();
-        _parts ~= collection ~ "/all(" ~ alias ~ ": " ~ condition ~ ")";
+        _parts ~= collection ~ "/all(" ~ alias_ ~ ": " ~ condition ~ ")";
         _needsOperator = true;
         return this;
     }
@@ -297,4 +297,11 @@ unittest {
           .or()
           .endsWith("Name", "Z");
     assert(filter.build() == "startswith(Name, 'A') or endswith(Name, 'Z')");
+}
+
+@safe unittest {
+    assert((new ODataFilter()).any("Items", "item", "item/Active eq true").build() ==
+        "Items/any(item: item/Active eq true)");
+    assert((new ODataFilter()).all("Items", "item", "item/Active eq true").build() ==
+        "Items/all(item: item/Active eq true)");
 }

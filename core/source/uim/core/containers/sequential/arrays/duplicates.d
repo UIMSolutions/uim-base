@@ -6,6 +6,8 @@
 module uim.core.containers.sequential.arrays.duplicates;
 
 import uim.core;
+import foundation = uim.foundation.collections.arrays.duplicates;
+import std.traits : isIntegral;
 
 mixin(ShowModule!());
 @safe:
@@ -27,16 +29,19 @@ mixin(ShowModule!());
   * ```
   */
 size_t[T] duplicates(T)(T[] someValues) {
-  size_t[T] results;
-  if (someValues.length < 2) {
-    return results; // No duplicates possible in arrays with less than 2 elements
+  // Hash-based counting only for types known to have matching hash and
+  // equality semantics. Preserve the legacy equality scan for other keys.
+  static if (is(T == string) || is(T == wstring) || is(T == dstring) ||
+             isIntegral!T || is(T == bool)) {
+    return foundation.duplicates(someValues);
+  } else {
+    size_t[T] results;
+    foreach (value; someValues) {
+      auto count = foundation.duplicates(someValues, value);
+      if (count > 0) results[value] = count;
+    }
+    return results;
   }
-
-  someValues
-    .filter!(value => duplicates(someValues, value) > 0)
-    .each!(value => results[value] = duplicates(someValues, value));
-
-  return results;
 }
 /// 
 unittest {
@@ -97,8 +102,7 @@ unittest {
   *   The count of duplicate occurrences of `search` in `values`, or 0 if there are no duplicates.
   */
 size_t duplicates(T)(T[] values, T search) {
-  auto result = values.filter!(value => value == search).count;
-  return result > 1 ? result - 1 : 0;
+  return foundation.duplicates(values, search);
 }
 ///
 unittest {
@@ -137,4 +141,11 @@ unittest {
   assert(duplicates([1.1, 2.2, 1.1, 3.3, 2.2], 1.1) == 1);
   assert(duplicates([1.1, 2.2, 1.1, 3.3, 2.2], 2.2) == 1);
   assert(duplicates([1.1, 2.2, 1.1, 3.3, 2.2], 3.3) == 0);
+}
+
+@safe unittest {
+  assert(duplicates([3, 1, 3, 3])[3] == 2);
+  assert(duplicates(["a", "b", "a"])["a"] == 1);
+  assert(duplicates([double.nan, double.nan], double.nan) == 0);
+  assert(duplicates([1.0, 1.0])[1.0] == 1);
 }

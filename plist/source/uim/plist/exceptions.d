@@ -5,14 +5,12 @@
 *****************************************************************************************************************/
 module uim.plist.exceptions;
 
-import uim.core;
-
 @safe:
 
 /**
  * Base exception for property list operations
  */
-class PlistException : UIMException {
+class PlistException : Exception {
     this(string msg, string file = __FILE__, size_t line = __LINE__) {
         super(msg, file, line);
     }

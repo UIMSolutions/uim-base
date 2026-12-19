@@ -6,38 +6,26 @@
 module uim.numerical.integration;
 
 import std.math;
+import uim.foundation.numerics.integration : tryTrapezoid, trySimpson, tryCentralDerivative;
 
 @safe:
 
 /**
- * Numerical integration using the trapezoidal rule
+ * Compatibility adapter to Foundation's checked trapezoidal rule.
+ * Invalid numerical input returns NaN.
  */
 double trapezoid(scope double delegate(double) @safe pure f, double a, double b, size_t n = 100) pure {
-    double h = (b - a) / n;
-    double sum = (f(a) + f(b)) / 2.0;
-    
-    foreach (i; 1 .. n) {
-        sum += f(a + i * h);
-    }
-    
-    return h * sum;
+    double result;
+    return tryTrapezoid(f, a, b, n, result) ? result : double.nan;
 }
 
 /**
- * Numerical integration using Simpson's rule
+ * Compatibility adapter to Foundation's checked Simpson rule.
+ * Invalid numerical input (including odd or zero panel count) returns NaN.
  */
 double simpson(scope double delegate(double) @safe pure f, double a, double b, size_t n = 100) pure {
-    assert(n % 2 == 0, "n must be even for Simpson's rule");
-    
-    double h = (b - a) / n;
-    double sum = f(a) + f(b);
-    
-    foreach (i; 1 .. n) {
-        double x = a + i * h;
-        sum += (i % 2 == 0 ? 2 : 4) * f(x);
-    }
-    
-    return (h / 3.0) * sum;
+    double result;
+    return trySimpson(f, a, b, n, result) ? result : double.nan;
 }
 
 /**
@@ -97,10 +85,12 @@ double derivative(scope double delegate(double) @safe pure f, double x, double h
 }
 
 /**
- * Numerical derivative using central differences (more accurate)
+ * Compatibility adapter to Foundation's checked central difference.
+ * Invalid or collapsed steps return NaN.
  */
 double derivativeCentral(scope double delegate(double) @safe pure f, double x, double h = 1e-5) pure {
-    return (f(x + h) - f(x - h)) / (2.0 * h);
+    double result;
+    return tryCentralDerivative(f, x, h, result) ? result : double.nan;
 }
 
 /**
@@ -137,4 +127,20 @@ double monteCarloIntegration(scope double delegate(double[]) @safe f,
     }
     
     return volume * sum / numSamples;
+}
+
+@safe unittest {
+    import std.math : isNaN;
+    double delegate(double) @safe pure square = (double x) => x * x;
+    double delegate(double) @safe pure linear = (double x) => x;
+    double expected;
+    assert(tryTrapezoid(linear, 0, 2, 8, expected));
+    assert(trapezoid(linear, 0, 2, 8) == expected);
+    assert(trySimpson(square, 0, 3, 10, expected));
+    assert(simpson(square, 0, 3, 10) == expected);
+    assert(tryCentralDerivative(square, 3, 1e-4, expected));
+    assert(derivativeCentral(square, 3, 1e-4) == expected);
+    assert(isNaN(trapezoid(linear, 0, 1, 0)));
+    assert(isNaN(simpson(square, 0, 1, 3)));
+    assert(isNaN(derivativeCentral(square, 3, 0)));
 }

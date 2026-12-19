@@ -6,270 +6,166 @@
 module uim.odata.entity;
 
 import uim.odata.exceptions;
-import std.json;
-import std.conv;
-import std.datetime;
+import std.json : JSONValue, JSONType, parseJSON;
+import std.conv : to;
 
 @safe:
 
-/**
- * ODataEntity - Represents an OData entity
- * 
- * An entity is a single instance from an entity set with properties
- * and optional navigation properties.
- */
+/// Legacy OData entity. The client already uses Phobos JSONValue:
+/// keep a single representation rather than mixing it with vibe Json.
 class ODataEntity {
     private string _entityType;
-    private Json _properties;
+    private JSONValue _properties;
     private string _id;
     private string _etag;
 
-    /**
-     * Constructor
-     * 
-     * Params:
-     *   entityType = The entity type name (e.g., "Product", "Customer")
-     */
     this(string entityType) {
-        _entityType = entityType;
-        _properties = Json.emptyObject;
+        JSONValue[string] empty;
+        this(entityType, JSONValue(empty));
     }
 
-    /**
-     * Constructor with initial data
-     */
-    this(string entityType, Json data) {
+    this(string entityType, JSONValue data) {
+        if (data.type != JSONType.object)
+            throw new ODataEntityException("Entity properties must be a JSON object");
         _entityType = entityType;
         _properties = data;
     }
 
-    /**
-     * Sets a property value
-     */
     void set(T)(string propertyName, T value) {
-        static if (is(T == string)) {
-            _properties[propertyName] = value.toJson;
+        static if (is(T == JSONValue)) {
+            _properties[propertyName] = value;
+        } else static if (is(T == string) || is(T == bool)) {
+            _properties[propertyName] = JSONValue(value);
         } else static if (is(T == int) || is(T == long)) {
             _properties[propertyName] = JSONValue(cast(long)value);
+        } else static if (is(T == uint) || is(T == ulong)) {
+            _properties[propertyName] = JSONValue(cast(ulong)value);
         } else static if (is(T == double) || is(T == float)) {
-            _properties[propertyName] = double.toJson;
-        } else static if (is(T == bool)) {
-            _properties[propertyName] = JSONValue(value);
-        } else static if (is(T == JSONValue)) {
-            _properties[propertyName] = value;
+            _properties[propertyName] = JSONValue(cast(double)value);
         } else {
-            _properties[propertyName] = value.to!string.toJson;
+            _properties[propertyName] = JSONValue(value.to!string);
         }
     }
 
-    /**
-     * Gets a property value as JSON
-     */
-    Json get(string propertyName) const {
-        if (propertyName !in _properties.object) {
+    // Phobos object() returns a ref into the union and is @system.
+    // Copy only the GC-owned AA handle, never expose that interior ref.
+    private static const(JSONValue[string]) readObject(const JSONValue value) @trusted {
+        return value.object;
+    }
+
+    private static JSONValue[string] mutableObject(JSONValue value) @trusted {
+        return value.object;
+    }
+
+    JSONValue get(string propertyName) const {
+        auto found = propertyName in readObject(_properties);
+        if (found is null)
             throw new ODataEntityException("Property not found: " ~ propertyName);
-        }
-        return _properties[propertyName];
+        // Return a detached value even for nested arrays and objects.
+        return parseJSON(found.toString());
     }
 
-    /**
-     * Gets a property value as string
-     */
     string getString(string propertyName) const {
         auto value = get(propertyName);
-        if (value.isString) {
-            return value.getString;
-        }
-        return value.toString();
+        return value.type == JSONType.string ? value.str : value.toString();
     }
 
-    /**
-     * Gets a property value as integer
-     */
     long getInt(string propertyName) const {
         auto value = get(propertyName);
-        if (value.isInteger) {
-            return value.getInteger;
-        }
-        if (value.isString) {
-            return value.str.to!long;
-        }
+        if (value.type == JSONType.integer) return value.integer;
+        if (value.type == JSONType.uinteger && value.uinteger <= cast(ulong)long.max)
+            return cast(long)value.uinteger;
+        if (value.type == JSONType.string) return value.str.to!long;
         throw new ODataEntityException("Cannot convert property to integer: " ~ propertyName);
     }
 
-    /**
-     * Gets a property value as float
-     */
     double getFloat(string propertyName) const {
         auto value = get(propertyName);
-        if (value.isFloat) {
-            return value.floating;
-        }
-        if (value.isInteger) {
-            return cast(double)value.integer;
-        }
-        if (value.isString) {
-            return value.str.to!double;
-        }
+        if (value.type == JSONType.float_) return value.floating;
+        if (value.type == JSONType.integer) return cast(double)value.integer;
+        if (value.type == JSONType.uinteger) return cast(double)value.uinteger;
+        if (value.type == JSONType.string) return value.str.to!double;
         throw new ODataEntityException("Cannot convert property to float: " ~ propertyName);
     }
 
-    /**
-     * Gets a property value as boolean
-     */
     bool getBool(string propertyName) const {
         auto value = get(propertyName);
-        if (value.type == JSONType.true_) {
-            return true;
-        }
-        if (value.type == JSONType.false_) {
-            return false;
-        }
+        if (value.type == JSONType.true_) return true;
+        if (value.type == JSONType.false_) return false;
         throw new ODataEntityException("Cannot convert property to boolean: " ~ propertyName);
     }
 
-    /**
-     * Checks if a property exists
-     */
     bool has(string propertyName) const {
-        return (propertyName in _properties.object) !is null;
+        return (propertyName in readObject(_properties)) !is null;
     }
 
-    /**
-     * Removes a property
-     */
     void remove(string propertyName) {
-        _properties.object.remove(propertyName);
+        auto properties = mutableObject(_properties);
+        properties.remove(propertyName);
+        _properties = JSONValue(properties);
     }
 
-    /**
-     * Gets the entity type
-     */
-    @property string entityType() const {
-        return _entityType;
-    }
+    @property string entityType() const { return _entityType; }
+    @property void id(string value) { _id = value; }
+    @property string id() const { return _id; }
+    @property void etag(string value) { _etag = value; }
+    @property string etag() const { return _etag; }
 
-    /**
-     * Sets the entity ID
-     */
-    @property void id(string value) {
-        _id = value;
-    }
+    string[] propertyNames() const { return readObject(_properties).keys; }
+    string toJSONString() const { return _properties.toPrettyString(); }
+    /// Legacy client and examples use this spelling for serialized text.
+    string toJSON() const { return toJSONString(); }
+    JSONValue toJson() const { return parseJSON(_properties.toString()); }
 
-    /**
-     * Gets the entity ID
-     */
-    @property string id() const {
-        return _id;
-    }
-
-    /**
-     * Sets the ETag
-     */
-    @property void etag(string value) {
-        _etag = value;
-    }
-
-    /**
-     * Gets the ETag
-     */
-    @property string etag() const {
-        return _etag;
-    }
-
-    /**
-     * Gets all property names
-     */
-    string[] propertyNames() const {
-        return _properties.object.keys;
-    }
-
-    /**
-     * Converts the entity to JSON format
-     */
-    string toJSONString() const {
-        return _properties.toPrettyString();
-    }
-
-    /**
-     * Gets the raw JSON value
-     */
-    Json toJson() const {
-        return _properties;
-    }
-
-    /**
-     * Creates an entity from JSON string
-     */
     static ODataEntity fromJSON(string entityType, string jsonStr) {
-        auto json = parseJSON(jsonStr);
-        return new ODataEntity(entityType, json);
+        return new ODataEntity(entityType, parseJSON(jsonStr));
     }
 
-    /**
-     * Creates an entity from JSON value
-     */
     static ODataEntity fromJSONValue(string entityType, JSONValue json) {
         return new ODataEntity(entityType, json);
     }
 
-    /**
-     * Merges properties from another entity
-     */
     void merge(ODataEntity other) {
-        foreach (key, value; other._properties.object) {
+        auto detached = other.toJson();
+        foreach (key, value; mutableObject(detached)) {
             _properties[key] = value;
         }
     }
 
-    /**
-     * Creates a copy of this entity
-     */
     ODataEntity clone() const {
-        auto copy = new ODataEntity(_entityType, _properties);
+        auto copy = new ODataEntity(_entityType, toJson());
         copy._id = _id;
         copy._etag = _etag;
         return copy;
     }
 }
 
-// Unit tests
 unittest {
+    import std.exception : assertThrown;
     auto entity = new ODataEntity("Product");
     entity.set("ProductID", 1);
-    entity.set("ProductName", "Chai");
-    entity.set("UnitPrice", 18.0);
-    
+    entity.set("ProductName", "0007");
+    entity.set("UnitPrice", 18.5);
+    entity.set("Active", true);
+    entity.set("Unsigned", ulong.max);
     assert(entity.has("ProductID"));
     assert(entity.getInt("ProductID") == 1);
-    assert(entity.getString("ProductName") == "Chai");
-    assert(entity.getFloat("UnitPrice") == 18.0);
-}
+    assert(entity.getString("ProductName") == "0007");
+    assert(entity.getFloat("UnitPrice") == 18.5);
+    assert(entity.getBool("Active"));
+    assert(entity.get("Unsigned").uinteger == ulong.max);
+    assertThrown!ODataEntityException(entity.getInt("Unsigned"));
+    assertThrown!ODataEntityException(entity.get("missing"));
+    assertThrown!ODataEntityException(ODataEntity.fromJSON("Product", "[]"));
 
-unittest {
-    auto entity = new ODataEntity("Customer");
-    entity.set("Name", "John");
-    entity.set("Active", true);
-    
-    auto json = entity.toJSON();
-    assert(json.length > 0);
-    
-    auto loaded = ODataEntity.fromJSON("Customer", json);
-    assert(loaded.getString("Name") == "John");
-    assert(loaded.getBool("Active") == true);
-}
-
-unittest {
-    auto entity1 = new ODataEntity("Product");
-    entity1.set("ID", 1);
-    entity1.set("Name", "A");
-    
-    auto entity2 = new ODataEntity("Product");
-    entity2.set("Name", "B");
-    entity2.set("Price", 10.0);
-    
-    entity1.merge(entity2);
-    
-    assert(entity1.getString("Name") == "B");
-    assert(entity1.has("Price"));
+    auto loaded = ODataEntity.fromJSON("Product", entity.toJSON());
+    assert(loaded.getString("ProductName") == "0007");
+    entity.set("nested", parseJSON("{\"a\":2}"));
+    auto copy = entity.clone();
+    copy.set("nested", parseJSON("{\"a\":3}"));
+    assert(entity.get("nested")["a"].integer == 2);
+    entity.merge(copy);
+    assert(entity.get("nested")["a"].integer == 3);
+    copy.remove("ProductName");
+    assert(entity.has("ProductName") && !copy.has("ProductName"));
 }
