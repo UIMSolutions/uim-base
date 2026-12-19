@@ -1,12 +1,12 @@
-name "uim-plist"
+name "plist"
 description "Property List (plist) parser and writer library for UIM framework"
 authors "Ozan Nurettin Süel (aka UIManufaktur)"
 license "Apache-2.0"
 copyright "Copyright © 2018-2026, Ozan Nurettin Süel"
 
-dependency "uim-oop" path="../oop"
-dependency "uim-core" path="../core"
-dependency "uim-jsons" path="../jsons"
+dependency "uim-base:oop" path=".."
+dependency "uim-base:core" path=".."
+dependency "uim-base:jsons" path=".."
 
 targetType "library"
 targetPath "lib"
