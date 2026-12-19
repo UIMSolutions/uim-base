@@ -12,6 +12,7 @@ import std.json;
 import std.conv;
 import std.net.curl;
 import std.string;
+import core.time : seconds;
 
 @safe:
 
