@@ -6,6 +6,7 @@
 module uim.core.containers.associative.maps.pairs;
 
 import uim.core;
+import foundation = uim.foundation.collections.maps.pairs;
 
 mixin(ShowModule!());
 
@@ -13,7 +14,7 @@ mixin(ShowModule!());
 
 /**
   * Converts a map into an array of key-value pairs.
-  * Each pair is represented as a two-element array where the first element is the key and the second is the value.
+  * Each pair is represented as a one-entry associative array.
   * If the input map is empty, an empty array is returned.
   *
   * Params:
@@ -22,15 +23,11 @@ mixin(ShowModule!());
   *   map = The input map to be converted into pairs.
   *
   * Returns:
-  *   An array of key-value pairs. Each pair is a two-element array [key, value].
+  *   An array of one-entry associative arrays [key: value].
   *   If the input map is empty, returns an empty array.
   */
 auto pairs(K, V)(V[K] map) {
-  V[K][] results;
-  foreach (k, v; map) {
-    results = results ~ [k: v];
-  }
-  return results;
+  return foundation.pairs(map);
 }
 /// 
 unittest {
@@ -57,7 +54,7 @@ unittest {
 
 /**
   * Converts an array of maps into a single array of key-value pairs.
-  * Each pair is represented as a two-element array where the first element is the key and the second is the value.
+  * Each pair is represented as a one-entry associative array.
   * If the input array is empty, null is returned.
   *
   * Params:
@@ -66,13 +63,11 @@ unittest {
   *   maps = The input array of maps to be converted into pairs.
   *
   * Returns:
-  *   An array of key-value pairs. Each pair is a two-element array [key, value].
+  *   An array of one-entry associative arrays [key: value].
   *   If the input array is empty, returns null.
   */
 auto pairsMany(K, V)(V[K][] maps) {
-  V[K][] results;
-  maps.each!(map => results ~= pairs(map));
-  return results;
+  return foundation.pairsMany(maps);
 }
 /// 
 unittest {
@@ -120,9 +115,7 @@ unittest {
   *   If the input array is empty, returns an empty array.
   */
 auto pairKeys(K, V)(V[K][] maps) {
-  K[] results;
-  maps.each!(map => results ~= map.keys.array);
-  return results;
+  return foundation.pairKeys(maps);
 }
 ///
 unittest {
@@ -168,9 +161,7 @@ unittest {
   *   If the input array is empty, returns an empty array.
   */
 auto pairValues(K, V)(V[K][] maps) {
-  V[] results;
-  maps.each!(map => results ~= map.values.array);
-  return results;
+  return foundation.pairValues(maps);
 }
 ///
 unittest {
@@ -200,4 +191,16 @@ unittest {
   auto values4 = pairValues(pairs4);
   assert(values4.length == 2);
   assert(values4.hasAll(["y", "w"]));
+}
+
+@safe unittest {
+  auto source = ["a": 1, "b": 2];
+  auto result = pairs(source);
+  assert(result.length == 2 && result[0].length == 1 && result[1].length == 1);
+  auto key = result[0].keys[0];
+  result[0][key] = 9;
+  assert(source[key] != 9);
+  int[string][] empty;
+  assert(pairsMany(empty) is null && pairKeys(empty).length == 0 &&
+    pairValues(empty).length == 0);
 }
