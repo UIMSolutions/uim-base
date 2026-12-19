@@ -9,6 +9,7 @@ import std.math;
 import std.algorithm;
 import std.conv;
 import uim.numerical.vector;
+import uim.foundation.numerics.matrices : tryMatrixMultiply, tryMatrixVectorMultiply, tryTranspose;
 
 @safe:
 
@@ -44,8 +45,14 @@ struct Matrix {
         this.rows = rows;
         this.cols = cols;
         data = new double[][](rows, cols);
+        foreach (row; data) row[] = 0.0;
     }
     
+    // Legacy metadata is public and can disagree with the actual storage.
+    package bool dimensionsMatchStorage() const pure nothrow {
+        return rows > 0 && cols > 0 && data.length == rows && data[0].length == cols;
+    }
+
     /**
      * Index access
      */
@@ -90,17 +97,14 @@ struct Matrix {
      * Matrix multiplication
      */
     Matrix opBinary(string op)(const Matrix rhs) const pure if (op == "*") {
-        assert(cols == rhs.rows, "Inner dimensions must match for multiplication");
-        auto result = Matrix(rows, rhs.cols);
-        foreach (i; 0 .. rows) {
-            foreach (j; 0 .. rhs.cols) {
-                double sum = 0;
-                foreach (k; 0 .. cols) {
-                    sum += data[i][k] * rhs.data[k][j];
-                }
-                result.data[i][j] = sum;
-            }
-        }
+        double[][] values;
+        if (!dimensionsMatchStorage() || !rhs.dimensionsMatchStorage() ||
+            !tryMatrixMultiply(data, rhs.data, values))
+            throw new Exception("Invalid matrix multiplication");
+        Matrix result;
+        result.data = values;
+        result.rows = values.length;
+        result.cols = values[0].length;
         return result;
     }
     
@@ -121,15 +125,11 @@ struct Matrix {
      * Matrix-vector multiplication
      */
     Vector opBinary(string op)(const Vector v) const pure if (op == "*") {
-        assert(cols == v.length, "Matrix columns must match vector length");
-        auto result = Vector(rows);
-        foreach (i; 0 .. rows) {
-            double sum = 0;
-            foreach (j; 0 .. cols) {
-                sum += data[i][j] * v.data[j];
-            }
-            result.data[i] = sum;
-        }
+        double[] values;
+        if (!dimensionsMatchStorage() || !tryMatrixVectorMultiply(data, v.data, values))
+            throw new Exception("Invalid matrix-vector multiplication");
+        Vector result;
+        result.data = values;
         return result;
     }
     
@@ -137,12 +137,13 @@ struct Matrix {
      * Transpose
      */
     Matrix transpose() const pure {
-        auto result = Matrix(cols, rows);
-        foreach (i; 0 .. rows) {
-            foreach (j; 0 .. cols) {
-                result.data[j][i] = data[i][j];
-            }
-        }
+        double[][] values;
+        if (!dimensionsMatchStorage() || !tryTranspose(data, values))
+            throw new Exception("Invalid matrix transpose");
+        Matrix result;
+        result.data = values;
+        result.rows = values.length;
+        result.cols = values[0].length;
         return result;
     }
     
@@ -276,4 +277,17 @@ Matrix diag(const Vector v) pure {
         result.data[i][i] = v.data[i];
     }
     return result;
+}
+
+@safe unittest {
+    import std.exception : assertThrown;
+    auto a = Matrix([[1.0, 2.0], [3.0, 4.0]]);
+    auto b = Matrix([[2.0], [1.0]]);
+    assert((a * b).data == [[4.0], [10.0]]);
+    assert((a * Vector([2.0, 1.0])).data == [4.0, 10.0]);
+    assert(a.transpose().data == [[1.0, 3.0], [2.0, 4.0]]);
+    assert(eye(2).data == [[1.0, 0.0], [0.0, 1.0]]);
+    assertThrown(b * b);
+    a.rows = 3;
+    assertThrown(a.transpose());
 }

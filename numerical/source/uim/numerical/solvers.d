@@ -8,69 +8,23 @@ module uim.numerical.solvers;
 import std.math;
 import std.algorithm;
 import uim.foundation.numerics.roots : tryBisection;
+import uim.foundation.numerics.matrices : trySolveLinearSystem;
 import uim.numerical.vector;
 import uim.numerical.matrix;
 
 @safe:
 
 /**
- * Solves a linear system Ax = b using Gaussian elimination with partial pivoting
+ * Compatibility adapter using checked scaled partial pivoting (relative tolerance 1e-12).
+ * Invalid/singular systems throw Exception.
  */
 Vector solveLinearSystem(Matrix A, Vector b) pure {
-    assert(A.rows == A.cols, "Matrix must be square");
-    assert(A.rows == b.length, "Dimensions must match");
-    
-    size_t n = A.rows;
-    auto augmented = Matrix(n, n + 1);
-    
-    // Create augmented matrix [A|b]
-    foreach (i; 0 .. n) {
-        foreach (j; 0 .. n) {
-            augmented.data[i][j] = A.data[i][j];
-        }
-        augmented.data[i][n] = b.data[i];
-    }
-    
-    // Forward elimination with partial pivoting
-    foreach (k; 0 .. n) {
-        // Find pivot
-        size_t maxRow = k;
-        double maxVal = abs(augmented.data[k][k]);
-        foreach (i; k + 1 .. n) {
-            double val = abs(augmented.data[i][k]);
-            if (val > maxVal) {
-                maxVal = val;
-                maxRow = i;
-            }
-        }
-        
-        // Swap rows
-        if (maxRow != k) {
-            auto temp = augmented.data[k];
-            augmented.data[k] = augmented.data[maxRow];
-            augmented.data[maxRow] = temp;
-        }
-        
-        // Eliminate column
-        foreach (i; k + 1 .. n) {
-            double factor = augmented.data[i][k] / augmented.data[k][k];
-            foreach (j; k .. n + 1) {
-                augmented.data[i][j] -= factor * augmented.data[k][j];
-            }
-        }
-    }
-    
-    // Back substitution
-    auto x = Vector(n);
-    for (ptrdiff_t i = n - 1; i >= 0; i--) {
-        double sum = 0;
-        foreach (j; i + 1 .. n) {
-            sum += augmented.data[i][j] * x.data[j];
-        }
-        x.data[i] = (augmented.data[i][n] - sum) / augmented.data[i][i];
-    }
-    
-    return x;
+    double[] values;
+    if (!A.dimensionsMatchStorage() || !trySolveLinearSystem(A.data, b.data, 1e-12, values))
+        throw new Exception("Invalid or singular linear system");
+    Vector result;
+    result.data = values;
+    return result;
 }
 
 /**
@@ -195,4 +149,12 @@ Vector gradientDescent(scope Vector delegate(Vector) @safe pure grad,
     assert(bisection(identity, 0, 1) == 0);
     assert(isNaN(bisection(polynomial, 2, 3)));
     assert(isNaN(bisection(polynomial, 0, 2, 1e-12, 1)));
+}
+
+@safe unittest {
+    import std.exception : assertThrown;
+    auto a = Matrix([[0.0, 2.0], [1.0, 3.0]]);
+    auto result = solveLinearSystem(a, Vector([4.0, 5.0]));
+    assert(abs(result.data[0] + 1) < 1e-12 && abs(result.data[1] - 2) < 1e-12);
+    assertThrown(solveLinearSystem(Matrix([[1.0, 2.0], [2.0, 4.0]]), Vector([3.0, 6.0])));
 }

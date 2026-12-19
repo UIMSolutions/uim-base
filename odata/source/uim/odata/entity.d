@@ -47,8 +47,18 @@ class ODataEntity {
         }
     }
 
+    // Phobos object() returns a ref into the union and is @system.
+    // Copy only the GC-owned AA handle, never expose that interior ref.
+    private static const(JSONValue[string]) readObject(const JSONValue value) @trusted {
+        return value.object;
+    }
+
+    private static JSONValue[string] mutableObject(JSONValue value) @trusted {
+        return value.object;
+    }
+
     JSONValue get(string propertyName) const {
-        auto found = propertyName in _properties.object;
+        auto found = propertyName in readObject(_properties);
         if (found is null)
             throw new ODataEntityException("Property not found: " ~ propertyName);
         // Return a detached value even for nested arrays and objects.
@@ -86,11 +96,13 @@ class ODataEntity {
     }
 
     bool has(string propertyName) const {
-        return (propertyName in _properties.object) !is null;
+        return (propertyName in readObject(_properties)) !is null;
     }
 
     void remove(string propertyName) {
-        _properties.object.remove(propertyName);
+        auto properties = mutableObject(_properties);
+        properties.remove(propertyName);
+        _properties = JSONValue(properties);
     }
 
     @property string entityType() const { return _entityType; }
@@ -99,7 +111,7 @@ class ODataEntity {
     @property void etag(string value) { _etag = value; }
     @property string etag() const { return _etag; }
 
-    string[] propertyNames() const { return _properties.object.keys; }
+    string[] propertyNames() const { return readObject(_properties).keys; }
     string toJSONString() const { return _properties.toPrettyString(); }
     /// Legacy client and examples use this spelling for serialized text.
     string toJSON() const { return toJSONString(); }
@@ -115,7 +127,7 @@ class ODataEntity {
 
     void merge(ODataEntity other) {
         auto detached = other.toJson();
-        foreach (key, value; detached.object) {
+        foreach (key, value; mutableObject(detached)) {
             _properties[key] = value;
         }
     }
