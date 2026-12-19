@@ -61,8 +61,8 @@ unittest {
 OUT[] castTo(OUT, IN)(IN[] values) {
   OUT[] results;
   results.length = values.length;
-  foreach (i, value; value) {
-    result[i] = to!OUT(value);
+  foreach (i, value; values) {
+    results[i] = to!OUT(value);
   }
 
   return results;
@@ -163,7 +163,8 @@ unittest {
 
 // #region intersect 
 T[] intersect(T)(T[] left, T[] right) {
-  return left.filter!(item => right.hasValue(item)).array;
+  import intersection = uim.core.containers.sequential.arrays.intersect;
+  return intersection.intersect(left, right);
 }
 // #endregion intersect 
 
